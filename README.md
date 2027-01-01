@@ -13,6 +13,8 @@ The code of the book by Shashank Mohan Jain. The program is called `conduit`. It
 - named pipes (FIFOs) and the GNU make jobserver, with a Rust job that takes and returns a token;
 - how fast a pipeline goes, splitting its slow stage across cores, and a pipe against a Unix socket and a shared-memory ring.
 
+The book is at https://leanpub.com/linuxpipesfromscratchinrust.
+
 conduit is one Rust program using the standard library only, with no crates. The few C functions it needs are declared by hand in `code/src/sys.rs`.
 
 ## Start
