@@ -26,6 +26,13 @@ unsafe extern "C" {
     /// write(fd, buffer, n): write up to n bytes. Returns how many it wrote,
     /// or -1 for an error.
     fn write(fd: c_int, buffer: *const c_void, n: usize) -> isize;
+    /// read(fd, buffer, n): read up to n bytes. Returns how many it read,
+    /// 0 at end of file, or -1 for an error.
+    fn read(fd: c_int, buffer: *mut c_void, n: usize) -> isize;
+    /// fcntl(fd, command, ...): read or change a setting of an open door.
+    fn fcntl(fd: c_int, command: c_int, ...) -> c_int;
+    /// ioctl(fd, request, ...): ask a device or a pipe something special.
+    fn ioctl(fd: c_int, request: std::ffi::c_ulong, ...) -> c_int;
 }
 
 /// A new pipe: (read end, write end).
@@ -57,6 +64,12 @@ pub fn write_fd(fd: c_int, bytes: &[u8]) -> io::Result<usize> {
     check(unsafe { write(fd, bytes.as_ptr().cast(), bytes.len()) })
 }
 
+/// Read bytes from a door into `buffer`; returns how many came (0: end of file).
+pub fn read_fd(fd: c_int, buffer: &mut [u8]) -> io::Result<usize> {
+    // UNSAFE: the kernel writes at most buffer.len() bytes into `buffer`.
+    check(unsafe { read(fd, buffer.as_mut_ptr().cast(), buffer.len()) })
+}
+
 /// Wait for a child process to end, and say how it ended.
 pub fn wait_for(pid: c_int) -> String {
     let mut status = 0;
@@ -66,4 +79,38 @@ pub fn wait_for(pid: c_int) -> String {
     // The next 8 bits: its exit code.
     let signal = status & 0x7f;
     if signal == 0 { format!("exit {}", (status >> 8) & 0xff) } else { format!("killed by signal {signal}") }
+}
+
+// ---- Settings of an open door (chapter 2) ----
+
+/// fcntl commands: read and set a door's flags.
+const F_GETFL: c_int = 3;
+const F_SETFL: c_int = 4;
+/// The flag "do not wait": a write into a full pipe, or a read from an
+/// empty one, fails with EAGAIN at once instead of waiting.
+#[cfg(target_os = "macos")]
+pub const O_NONBLOCK: c_int = 0x4;
+#[cfg(target_os = "linux")]
+pub const O_NONBLOCK: c_int = 0o4000;
+/// The ioctl request "how many bytes are waiting to be read?".
+#[cfg(target_os = "macos")]
+const FIONREAD: std::ffi::c_ulong = 0x4004_667f;
+#[cfg(target_os = "linux")]
+const FIONREAD: std::ffi::c_ulong = 0x541b;
+
+/// Set a door not to wait (O_NONBLOCK).
+pub fn set_nonblocking(fd: c_int) {
+    // UNSAFE: two fcntl calls with plain numbers.
+    unsafe {
+        let flags = fcntl(fd, F_GETFL);
+        fcntl(fd, F_SETFL, flags | O_NONBLOCK);
+    }
+}
+
+/// How many bytes are waiting in a pipe, to be read from this end.
+pub fn bytes_waiting(fd: c_int) -> usize {
+    let mut n: c_int = 0;
+    // UNSAFE: FIONREAD writes one int into n.
+    let r = unsafe { ioctl(fd, FIONREAD, &mut n as *mut c_int) };
+    if r < 0 { 0 } else { n as usize }
 }

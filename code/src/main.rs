@@ -8,6 +8,8 @@
 //! sys.rs. Every command runs on a Mac and on Linux.
 mod byhand;
 mod command;
+mod eof;
+mod fill;
 mod sys;
 mod tty;
 
@@ -15,12 +17,28 @@ const USAGE: &str = "usage: conduit NAME
   conduit tty         what doors 0, 1 and 2 lead to: a terminal, a pipe, a file
   conduit byhand      seq 100000 | wc -l, built with pipe, fork, dup2 and exec
   conduit command     the same with std::process::Command and std::io::pipe
+  conduit fill        how many bytes a pipe holds, and a writer that waits
+  conduit eof         end of file, and a write end left open
+  conduit hang        a Command kept in a variable keeps a write end open
 ";
 
 /// Print a message and stop conduit.
 pub fn fail(message: &str) -> ! {
     eprintln!("conduit: {message}");
     std::process::exit(1);
+}
+
+/// A count with commas, as people write it: 65536 becomes "65,536".
+pub fn commas(n: usize) -> String {
+    let digits = n.to_string();
+    let mut out = String::new();
+    for (i, d) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(d);
+    }
+    out
 }
 
 fn main() {
@@ -30,6 +48,9 @@ fn main() {
         "tty" => tty::tty(),
         "byhand" => byhand::byhand(),
         "command" => command::command(),
+        "fill" => fill::fill(),
+        "eof" => eof::eof(),
+        "hang" => eof::hang(),
         _ => fail(USAGE.trim_end()),
     }
 }
