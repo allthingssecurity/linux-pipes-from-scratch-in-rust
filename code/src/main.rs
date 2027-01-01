@@ -18,8 +18,10 @@ mod resize;
 mod sigpipe;
 #[cfg(target_os = "linux")]
 mod slots;
+mod speed;
 mod sys;
 mod tty;
+mod zerocopy;
 
 const USAGE: &str = "usage: conduit NAME
   conduit tty         what doors 0, 1 and 2 lead to: a terminal, a pipe, a file
@@ -37,6 +39,10 @@ const USAGE: &str = "usage: conduit NAME
   conduit slots       how many writes of each size fit in a pipe (Linux)
   conduit packet      a packet pipe: every write keeps its edges (Linux)
   conduit resize      make a pipe bigger or smaller (Linux)
+  conduit speed       how fast bytes move through a pipe, several ways
+  conduit tee         tee: copy a pipe's bytes into a second pipe (Linux)
+  conduit splice      splice, sendfile and vmsplice (Linux)
+  conduit copy        copy standard input to standard output (std::io::copy)
 ";
 
 /// Print a message and stop conduit.
@@ -88,7 +94,13 @@ fn main() {
         #[cfg(target_os = "linux")]
         "resize" => resize::resize(),
         #[cfg(not(target_os = "linux"))]
-        "slots" | "packet" | "resize" => linux_only(arg(1)),
+        "slots" | "packet" | "resize" | "tee" | "splice" => linux_only(arg(1)),
+        "speed" => speed::speed(),
+        #[cfg(target_os = "linux")]
+        "tee" => zerocopy::tee(),
+        #[cfg(target_os = "linux")]
+        "splice" => zerocopy::splice(),
+        "copy" => zerocopy::copy(),
         _ => fail(USAGE.trim_end()),
     }
 }

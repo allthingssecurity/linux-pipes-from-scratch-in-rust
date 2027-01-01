@@ -250,3 +250,49 @@ pub fn set_pipe_size(fd: c_int, bytes: usize) -> io::Result<usize> {
     // UNSAFE: a plain fcntl call with a number.
     check(unsafe { fcntl(fd, F_SETPIPE_SZ, bytes as c_int) } as isize)
 }
+
+// ---- Moving pages instead of bytes (chapter 7, Linux) ----
+
+/// One piece of memory for vmsplice: where it starts, how long it is.
+#[cfg(target_os = "linux")]
+#[repr(C)]
+pub struct IoVec {
+    pub base: *const u8,
+    pub len: usize,
+}
+
+#[cfg(target_os = "linux")]
+unsafe extern "C" {
+    /// splice(in, in offset, out, out offset, n, flags): move up to n bytes
+    /// from one door to another; one of them must be a pipe.
+    pub fn splice(
+        fd_in: c_int,
+        off_in: *mut i64,
+        fd_out: c_int,
+        off_out: *mut i64,
+        n: usize,
+        flags: u32,
+    ) -> isize;
+    /// vmsplice(pipe, pieces, count, flags): put pages of this process's
+    /// memory into a pipe.
+    pub fn vmsplice(fd: c_int, pieces: *const IoVec, count: usize, flags: u32) -> isize;
+    /// tee(in, out, n, flags): copy up to n bytes from one pipe into
+    /// another, without taking them out of the first.
+    pub fn tee(fd_in: c_int, fd_out: c_int, n: usize, flags: u32) -> isize;
+    /// sendfile(out, in, offset, n): move up to n bytes from a file to `out`.
+    pub fn sendfile(out: c_int, fd_in: c_int, offset: *mut i64, n: usize) -> isize;
+    /// posix_memalign(where, alignment, size): memory that starts at a
+    /// multiple of `alignment`.
+    pub fn posix_memalign(out: *mut *mut u8, alignment: usize, size: usize) -> c_int;
+}
+
+/// The splice and vmsplice flag "do not wait": a call that would wait
+/// returns at once with EAGAIN.
+#[cfg(target_os = "linux")]
+pub const SPLICE_F_NONBLOCK: u32 = 2;
+
+/// Turn the -1 of a failed Linux call into its error (chapter 7's calls).
+#[cfg(target_os = "linux")]
+pub fn checked(r: isize) -> io::Result<usize> {
+    check(r)
+}

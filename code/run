@@ -35,10 +35,16 @@ Chapter 6
   slots      the 16 slots of a Linux pipe: how many writes fit (Linux)
   packet     packet mode (O_DIRECT): every write a slot of its own (Linux)
   resize     a bigger or smaller pipe with F_SETPIPE_SZ, and its limits (Linux)
+Chapter 7
+  speed      how fast bytes move: write and read, a bigger pipe, vmsplice, splice
+  tee        tee: the same bytes in two pipes, nothing read (Linux)
+  splice     splice and sendfile; your page in the pipe; who splices already (Linux)
 END
 }
 LINUX_ONLY="" # the demos that need Linux
 LINUX_ONLY="slots packet resize"
+LINUX_ONLY="$LINUX_ONLY tee splice"
+ALSO_LINUX="speed"
 
 if [ $# -eq 0 ]; then
     echo "The demos so far. Start one with: ./run NAME"
@@ -154,3 +160,12 @@ say() {
 
 cd "$WORK"
 source "$CODE/demos/$demo.sh"
+
+# On a Mac, a demo with a Linux part runs in the Linux lab as well.
+if [ "$(uname -s)" != Linux ] && [[ " $ALSO_LINUX " == *" $demo "* ]]; then
+    echo
+    say "the same demo in the Linux lab:"
+    cd "$CODE"
+    lab_ready || exit 0
+    exec limactl shell --workdir "$CODE" "$VM" ./run "$demo"
+fi
