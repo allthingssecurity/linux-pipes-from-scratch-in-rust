@@ -13,6 +13,7 @@ mod command;
 mod deadlock;
 mod dirty;
 mod eof;
+mod fifo;
 mod fill;
 #[cfg(target_os = "linux")]
 mod resize;
@@ -21,6 +22,7 @@ mod sigpipe;
 mod slots;
 mod speed;
 mod sys;
+mod tokens;
 mod tty;
 mod zerocopy;
 
@@ -45,6 +47,9 @@ const USAGE: &str = "usage: conduit NAME
   conduit splice      splice, sendfile and vmsplice (Linux)
   conduit copy        copy standard input to standard output (std::io::copy)
   conduit dirty       Dirty Pipe, in a model of the pipe's ring of slots
+  conduit fifo        a named pipe: open, wait, write, read
+  conduit tokens      a jobserver: tokens in a pipe, four jobs at most
+  conduit job NAME    a job run by make -j: take a token, give it back
 ";
 
 /// Print a message and stop conduit.
@@ -104,6 +109,9 @@ fn main() {
         "splice" => zerocopy::splice(),
         "copy" => zerocopy::copy(),
         "dirty" => dirty::dirty(),
+        "fifo" => fifo::fifo(),
+        "tokens" => tokens::tokens(),
+        "job" => tokens::job(arg(2)),
         _ => fail(USAGE.trim_end()),
     }
 }

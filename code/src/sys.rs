@@ -47,6 +47,8 @@ unsafe extern "C" {
     fn kill(pid: c_int, signal: c_int) -> c_int;
     /// getpagesize(): the size of one page of memory, in bytes.
     fn getpagesize() -> c_int;
+    /// mkfifo(path, mode): make a named pipe at `path`.
+    fn mkfifo(path: *const c_char, mode: ModeT) -> c_int;
 }
 
 /// A new pipe: (read end, write end).
@@ -295,4 +297,28 @@ pub const SPLICE_F_NONBLOCK: u32 = 2;
 #[cfg(target_os = "linux")]
 pub fn checked(r: isize) -> io::Result<usize> {
     check(r)
+}
+
+// ---- Named pipes and open doors (chapter 9) ----
+
+/// File permissions for mkfifo: 16 bits on macOS, 32 on Linux.
+#[cfg(target_os = "macos")]
+type ModeT = u16;
+#[cfg(target_os = "linux")]
+type ModeT = u32;
+
+/// Make a named pipe (FIFO) at `path`, readable and writable by you only.
+pub fn make_fifo(path: &std::path::Path) -> io::Result<()> {
+    let c = std::ffi::CString::new(path.as_os_str().as_encoded_bytes()).expect("a path without 0 bytes");
+    // UNSAFE: c is a path that ends with a 0 byte.
+    check(unsafe { mkfifo(c.as_ptr(), 0o600) } as isize).map(|_| ())
+}
+
+/// The fcntl command "read the door's own flags": it fails if the door is shut.
+const F_GETFD: c_int = 1;
+
+/// Is this door open in this process?
+pub fn is_open(fd: c_int) -> bool {
+    // UNSAFE: a plain fcntl call.
+    unsafe { fcntl(fd, F_GETFD) >= 0 }
 }

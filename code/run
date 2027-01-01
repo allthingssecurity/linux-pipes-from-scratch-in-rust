@@ -41,6 +41,10 @@ Chapter 7
   splice     splice and sendfile; your page in the pipe; who splices already (Linux)
 Chapter 8
   dirty      Dirty Pipe in a model of the pipe: the flag left behind, and the fix
+Chapter 9
+  fifo       a named pipe: a name on disk, and who waits when it opens
+  tokens     a jobserver: tokens in a pipe keep 4 jobs at most running
+  jobs       make -j4 runs conduit, which takes a token and gives it back
 END
 }
 LINUX_ONLY="" # the demos that need Linux
