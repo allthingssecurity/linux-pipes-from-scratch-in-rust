@@ -31,9 +31,14 @@ Chapter 4
 Chapter 5
   deadlock   write everything to cat, then read: it hangs; a thread fixes it
   poll       the same fixed with poll and non-blocking pipes
+Chapter 6
+  slots      the 16 slots of a Linux pipe: how many writes fit (Linux)
+  packet     packet mode (O_DIRECT): every write a slot of its own (Linux)
+  resize     a bigger or smaller pipe with F_SETPIPE_SZ, and its limits (Linux)
 END
 }
 LINUX_ONLY="" # the demos that need Linux
+LINUX_ONLY="slots packet resize"
 
 if [ $# -eq 0 ]; then
     echo "The demos so far. Start one with: ./run NAME"

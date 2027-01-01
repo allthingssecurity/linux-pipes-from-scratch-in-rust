@@ -5,14 +5,19 @@
 //!   conduit NAME
 //!
 //! Standard library only; the few C functions conduit needs are declared in
-//! sys.rs. Every command runs on a Mac and on Linux.
+//! sys.rs. Every command runs on a Mac and on Linux, except a few that
+//! show what only Linux pipes can do; those say "(Linux)" below.
 mod atomic;
 mod byhand;
 mod command;
 mod deadlock;
 mod eof;
 mod fill;
+#[cfg(target_os = "linux")]
+mod resize;
 mod sigpipe;
+#[cfg(target_os = "linux")]
+mod slots;
 mod sys;
 mod tty;
 
@@ -29,6 +34,9 @@ const USAGE: &str = "usage: conduit NAME
   conduit atomic      four writers, one pipe: which records get cut
   conduit deadlock    write everything to cat before reading: it hangs
   conduit poll        the same with poll and non-blocking pipes: it does not
+  conduit slots       how many writes of each size fit in a pipe (Linux)
+  conduit packet      a packet pipe: every write keeps its edges (Linux)
+  conduit resize      make a pipe bigger or smaller (Linux)
 ";
 
 /// Print a message and stop conduit.
@@ -50,6 +58,14 @@ pub fn commas(n: usize) -> String {
     out
 }
 
+/// What a Linux-only command says on a Mac.
+#[cfg(not(target_os = "linux"))]
+fn linux_only(name: &str) -> ! {
+    fail(&format!(
+        "{name} shows something only Linux pipes do: on a Mac, ./run {name} runs it in the Linux lab"
+    ))
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let arg = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
@@ -65,6 +81,14 @@ fn main() {
         "atomic" => atomic::atomic(),
         "deadlock" => deadlock::deadlock(),
         "poll" => deadlock::with_poll(),
+        #[cfg(target_os = "linux")]
+        "slots" => slots::slots(),
+        #[cfg(target_os = "linux")]
+        "packet" => slots::packet(),
+        #[cfg(target_os = "linux")]
+        "resize" => resize::resize(),
+        #[cfg(not(target_os = "linux"))]
+        "slots" | "packet" | "resize" => linux_only(arg(1)),
         _ => fail(USAGE.trim_end()),
     }
 }

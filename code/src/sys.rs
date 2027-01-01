@@ -1,6 +1,8 @@
 //! The few things conduit asks of the operating system directly, because
 //! Rust's standard library has no word for them. Each is declared here by
 //! hand, as its C header declares it; `man 2 NAME` describes it.
+// Some of these are used on one system only: no warning for the others.
+#![allow(dead_code)]
 use std::ffi::{c_char, c_int, c_void};
 use std::io;
 
@@ -43,6 +45,8 @@ unsafe extern "C" {
     fn poll(fds: *mut PollFd, n: NfdsT, timeout: c_int) -> c_int;
     /// kill(pid, signal): send a signal to a process.
     fn kill(pid: c_int, signal: c_int) -> c_int;
+    /// getpagesize(): the size of one page of memory, in bytes.
+    fn getpagesize() -> c_int;
 }
 
 /// A new pipe: (read end, write end).
@@ -192,4 +196,57 @@ const SIGKILL: c_int = 9;
 pub fn kill_now(pid: u32) {
     // UNSAFE: only numbers are passed.
     unsafe { kill(pid as c_int, SIGKILL) };
+}
+
+// ---- Linux pipes inside (chapter 6) ----
+
+/// The size of one page of memory: 4,096 bytes on most Linux machines,
+/// 16,384 on a Mac with Apple silicon.
+pub fn page_size() -> usize {
+    // UNSAFE: no arguments.
+    unsafe { getpagesize() as usize }
+}
+
+#[cfg(target_os = "linux")]
+unsafe extern "C" {
+    /// pipe2(fds, flags): pipe() with flags, such as O_DIRECT.
+    fn pipe2(fds: *mut c_int, flags: c_int) -> c_int;
+}
+
+/// O_DIRECT for pipe2: a packet pipe. Its number differs between processors.
+#[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+pub const O_DIRECT: c_int = 0o200000;
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+pub const O_DIRECT: c_int = 0o40000;
+/// fcntl commands: set and read the size of a pipe (Linux).
+#[cfg(target_os = "linux")]
+const F_SETPIPE_SZ: c_int = 1031;
+#[cfg(target_os = "linux")]
+const F_GETPIPE_SZ: c_int = 1032;
+
+/// A new pipe made with flags: (read end, write end).
+#[cfg(target_os = "linux")]
+pub fn new_pipe_with(flags: c_int) -> (c_int, c_int) {
+    let mut fds = [0; 2];
+    // UNSAFE: fds has room for the two numbers pipe2() writes.
+    let r = unsafe { pipe2(fds.as_mut_ptr(), flags) };
+    if r != 0 {
+        crate::fail(&format!("pipe2: {}", io::Error::last_os_error()));
+    }
+    (fds[0], fds[1])
+}
+
+/// The size of a pipe in bytes (Linux).
+#[cfg(target_os = "linux")]
+pub fn pipe_size(fd: c_int) -> usize {
+    // UNSAFE: a plain fcntl call.
+    unsafe { fcntl(fd, F_GETPIPE_SZ) as usize }
+}
+
+/// Ask for a pipe of `bytes` bytes (Linux). Returns the size the kernel
+/// gave it, or the error.
+#[cfg(target_os = "linux")]
+pub fn set_pipe_size(fd: c_int, bytes: usize) -> io::Result<usize> {
+    // UNSAFE: a plain fcntl call with a number.
+    check(unsafe { fcntl(fd, F_SETPIPE_SZ, bytes as c_int) } as isize)
 }
