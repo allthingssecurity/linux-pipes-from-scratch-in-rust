@@ -10,6 +10,7 @@ mod byhand;
 mod command;
 mod eof;
 mod fill;
+mod sigpipe;
 mod sys;
 mod tty;
 
@@ -20,6 +21,9 @@ const USAGE: &str = "usage: conduit NAME
   conduit fill        how many bytes a pipe holds, and a writer that waits
   conduit eof         end of file, and a write end left open
   conduit hang        a Command kept in a variable keeps a write end open
+  conduit sigpipe     what happens when a program writes and nobody reads
+  conduit yes [--sigpipe-default | --check-errors]
+                      print y for ever, three ways
 ";
 
 /// Print a message and stop conduit.
@@ -51,6 +55,8 @@ fn main() {
         "fill" => fill::fill(),
         "eof" => eof::eof(),
         "hang" => eof::hang(),
+        "sigpipe" => sigpipe::sigpipe(),
+        "yes" => sigpipe::yes(arg(2)),
         _ => fail(USAGE.trim_end()),
     }
 }

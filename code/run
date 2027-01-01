@@ -24,6 +24,8 @@ Chapter 2
   fill       how much a pipe holds, and a writer that waits
   eof        end of file, and a write end left open
   hang       a Command kept in a variable keeps a write end open
+Chapter 3
+  sigpipe    yes | head: SIGPIPE, exit code 141, and a Rust program that panics
 END
 }
 LINUX_ONLY="" # the demos that need Linux

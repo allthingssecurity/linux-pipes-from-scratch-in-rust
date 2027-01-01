@@ -33,6 +33,9 @@ unsafe extern "C" {
     fn fcntl(fd: c_int, command: c_int, ...) -> c_int;
     /// ioctl(fd, request, ...): ask a device or a pipe something special.
     fn ioctl(fd: c_int, request: std::ffi::c_ulong, ...) -> c_int;
+    /// signal(number, what): set what happens when the signal arrives.
+    /// Returns what was set before.
+    fn signal(number: c_int, what: usize) -> usize;
 }
 
 /// A new pipe: (read end, write end).
@@ -113,4 +116,20 @@ pub fn bytes_waiting(fd: c_int) -> usize {
     // UNSAFE: FIONREAD writes one int into n.
     let r = unsafe { ioctl(fd, FIONREAD, &mut n as *mut c_int) };
     if r < 0 { 0 } else { n as usize }
+}
+
+// ---- Signals (chapter 3) ----
+
+/// SIGPIPE: the signal a process gets when it writes into a pipe that
+/// nobody can read any more. Its number is 13 on macOS and Linux.
+pub const SIGPIPE: c_int = 13;
+/// What to do with a signal: the default (for SIGPIPE: end the process),
+/// or ignore it.
+pub const SIG_DFL: usize = 0;
+pub const SIG_IGN: usize = 1;
+
+/// Set what happens on a signal; returns what was set before.
+pub fn set_signal(number: c_int, what: usize) -> usize {
+    // UNSAFE: SIG_DFL and SIG_IGN are the only values conduit passes.
+    unsafe { signal(number, what) }
 }
