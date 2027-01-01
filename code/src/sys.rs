@@ -38,6 +38,11 @@ unsafe extern "C" {
     fn signal(number: c_int, what: usize) -> usize;
     /// fpathconf(fd, name): a limit of an open file, such as PIPE_BUF.
     fn fpathconf(fd: c_int, name: c_int) -> std::ffi::c_long;
+    /// poll(fds, n, timeout): wait until one of n doors is ready, or until
+    /// `timeout` milliseconds have passed (-1: no time limit).
+    fn poll(fds: *mut PollFd, n: NfdsT, timeout: c_int) -> c_int;
+    /// kill(pid, signal): send a signal to a process.
+    fn kill(pid: c_int, signal: c_int) -> c_int;
 }
 
 /// A new pipe: (read end, write end).
@@ -148,4 +153,43 @@ const PC_PIPE_BUF: c_int = 5;
 pub fn pipe_buf(fd: c_int) -> usize {
     // UNSAFE: a plain number in, a number out.
     unsafe { fpathconf(fd, PC_PIPE_BUF) as usize }
+}
+
+// ---- Waiting on several doors (chapter 5) ----
+
+/// One door for poll: which door, what to wait for (`events`), and what
+/// poll found (`revents`).
+#[repr(C)]
+pub struct PollFd {
+    pub fd: c_int,
+    pub events: i16,
+    pub revents: i16,
+}
+/// poll's count of doors: a 32-bit number on macOS, 64-bit on Linux.
+#[cfg(target_os = "macos")]
+type NfdsT = u32;
+#[cfg(target_os = "linux")]
+type NfdsT = std::ffi::c_ulong;
+/// What poll can wait for, and report: bytes to read; room to write;
+/// the other end closed (hang-up); an error.
+pub const POLLIN: i16 = 0x1;
+pub const POLLOUT: i16 = 0x4;
+pub const POLLERR: i16 = 0x8;
+pub const POLLHUP: i16 = 0x10;
+
+/// Wait until one of the doors is ready, or `timeout_ms` passes (-1: no
+/// time limit). Returns how many doors are ready.
+pub fn wait_ready(fds: &mut [PollFd], timeout_ms: c_int) -> usize {
+    // UNSAFE: fds has fds.len() entries, which poll reads and fills in.
+    let r = unsafe { poll(fds.as_mut_ptr(), fds.len() as NfdsT, timeout_ms) };
+    if r < 0 { crate::fail(&format!("poll: {}", io::Error::last_os_error())) } else { r as usize }
+}
+
+/// SIGKILL: the signal that ends a process at once; it cannot be ignored.
+const SIGKILL: c_int = 9;
+
+/// End a process at once.
+pub fn kill_now(pid: u32) {
+    // UNSAFE: only numbers are passed.
+    unsafe { kill(pid as c_int, SIGKILL) };
 }

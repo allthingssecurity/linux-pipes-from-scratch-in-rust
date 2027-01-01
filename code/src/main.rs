@@ -9,6 +9,7 @@
 mod atomic;
 mod byhand;
 mod command;
+mod deadlock;
 mod eof;
 mod fill;
 mod sigpipe;
@@ -26,6 +27,8 @@ const USAGE: &str = "usage: conduit NAME
   conduit yes [--sigpipe-default | --check-errors]
                       print y for ever, three ways
   conduit atomic      four writers, one pipe: which records get cut
+  conduit deadlock    write everything to cat before reading: it hangs
+  conduit poll        the same with poll and non-blocking pipes: it does not
 ";
 
 /// Print a message and stop conduit.
@@ -60,6 +63,8 @@ fn main() {
         "sigpipe" => sigpipe::sigpipe(),
         "yes" => sigpipe::yes(arg(2)),
         "atomic" => atomic::atomic(),
+        "deadlock" => deadlock::deadlock(),
+        "poll" => deadlock::with_poll(),
         _ => fail(USAGE.trim_end()),
     }
 }

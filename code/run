@@ -28,6 +28,9 @@ Chapter 3
   sigpipe    yes | head: SIGPIPE, exit code 141, and a Rust program that panics
 Chapter 4
   atomic     four writers, one pipe: records cut, and never under PIPE_BUF
+Chapter 5
+  deadlock   write everything to cat, then read: it hangs; a thread fixes it
+  poll       the same fixed with poll and non-blocking pipes
 END
 }
 LINUX_ONLY="" # the demos that need Linux
