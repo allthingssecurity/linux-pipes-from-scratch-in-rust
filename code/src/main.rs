@@ -6,6 +6,7 @@
 //!
 //! Standard library only; the few C functions conduit needs are declared in
 //! sys.rs. Every command runs on a Mac and on Linux.
+mod atomic;
 mod byhand;
 mod command;
 mod eof;
@@ -24,6 +25,7 @@ const USAGE: &str = "usage: conduit NAME
   conduit sigpipe     what happens when a program writes and nobody reads
   conduit yes [--sigpipe-default | --check-errors]
                       print y for ever, three ways
+  conduit atomic      four writers, one pipe: which records get cut
 ";
 
 /// Print a message and stop conduit.
@@ -57,6 +59,7 @@ fn main() {
         "hang" => eof::hang(),
         "sigpipe" => sigpipe::sigpipe(),
         "yes" => sigpipe::yes(arg(2)),
+        "atomic" => atomic::atomic(),
         _ => fail(USAGE.trim_end()),
     }
 }

@@ -26,6 +26,8 @@ Chapter 2
   hang       a Command kept in a variable keeps a write end open
 Chapter 3
   sigpipe    yes | head: SIGPIPE, exit code 141, and a Rust program that panics
+Chapter 4
+  atomic     four writers, one pipe: records cut, and never under PIPE_BUF
 END
 }
 LINUX_ONLY="" # the demos that need Linux

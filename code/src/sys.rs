@@ -36,6 +36,8 @@ unsafe extern "C" {
     /// signal(number, what): set what happens when the signal arrives.
     /// Returns what was set before.
     fn signal(number: c_int, what: usize) -> usize;
+    /// fpathconf(fd, name): a limit of an open file, such as PIPE_BUF.
+    fn fpathconf(fd: c_int, name: c_int) -> std::ffi::c_long;
 }
 
 /// A new pipe: (read end, write end).
@@ -132,4 +134,18 @@ pub const SIG_IGN: usize = 1;
 pub fn set_signal(number: c_int, what: usize) -> usize {
     // UNSAFE: SIG_DFL and SIG_IGN are the only values conduit passes.
     unsafe { signal(number, what) }
+}
+
+// ---- Limits (chapter 4) ----
+
+/// The fpathconf name of PIPE_BUF.
+#[cfg(target_os = "macos")]
+const PC_PIPE_BUF: c_int = 6;
+#[cfg(target_os = "linux")]
+const PC_PIPE_BUF: c_int = 5;
+
+/// PIPE_BUF for this pipe: writes this size or smaller are never cut.
+pub fn pipe_buf(fd: c_int) -> usize {
+    // UNSAFE: a plain number in, a number out.
+    unsafe { fpathconf(fd, PC_PIPE_BUF) as usize }
 }
