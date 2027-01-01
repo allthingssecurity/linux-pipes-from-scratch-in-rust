@@ -1,0 +1,8 @@
+[package]
+name = "conduit"
+version = "0.1.0"
+edition = "2024"
+description = "Linux pipes from scratch: fork, exec, the pipe buffer, SIGPIPE, poll, splice and the jobserver, measured"
+
+# No dependencies: only Rust's standard library.
+[dependencies]

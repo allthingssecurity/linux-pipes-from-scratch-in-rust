@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+# ./run               list the demos so far
+# ./run NAME          run one demo: a few commands, each shown as `$ command`
+#                     with what it printed
+# ./run setup         install what the Linux lab needs (packages and Rust)
+# ./run shell         a shell in the Linux lab, in conduit's work folder
+# ./run lint          check the code: clippy (warnings are errors), then build
+#
+# The demos run where you are: on a Mac or on Linux. A demo that needs
+# Linux runs on Linux here; on a Mac, ./run passes it to the Linux virtual
+# machine called conduit (see "Before you start"). To use another Lima
+# machine, name it in CONDUIT_VM: CONDUIT_VM=other ./run slots
+set -e
+cd "$(dirname "$0")"
+
+# The demos so far, chapter by chapter: a name, and what it shows.
+demos() {
+    cat <<'END'
+Chapter 1
+  tty        a program can tell a terminal from a pipe: ls in columns, and one per line
+  byhand     seq 100000 | wc -l, built by hand: pipe, fork, dup2, exec
+  command    the same pipeline with Rust's Command, and with std::io::pipe
+END
+}
+LINUX_ONLY="" # the demos that need Linux
+
+if [ $# -eq 0 ]; then
+    echo "The demos so far. Start one with: ./run NAME"
+    demos
+    exit 0
+fi
+
+# A name that is neither a demo nor one of the commands above.
+if [[ " setup shell lint " != *" $1 "* ]] && ! demos | grep -q "^  $1 "; then
+    echo "There is no demo called '$1'. These are the demos:"
+    demos
+    exit 1
+fi
+
+# Is the Linux virtual machine there and running? If not, say how to get it.
+VM=${CONDUIT_VM:-conduit}
+lab_ready() {
+    if ! command -v limactl >/dev/null; then
+        echo "This needs Linux. On a Mac, install Lima first: brew install lima"
+        return 1
+    fi
+    status=$(limactl list --format '{{.Status}}' "$VM" 2>/dev/null || true)
+    if [ -z "$status" ]; then
+        echo "There is no Linux virtual machine called $VM yet. Make it with:"
+        echo "  limactl start --name $VM --cpus 4 --memory 4 --containerd none --tty=false template:ubuntu-26.04"
+        return 1
+    elif [ "$status" != Running ]; then
+        echo "The Linux virtual machine $VM is not running. Start it with:"
+        echo "  limactl start $VM"
+        return 1
+    fi
+}
+
+# ---- On a Mac: pass Linux's demos and commands to the Linux virtual machine ----
+if [ "$(uname -s)" != Linux ] && [[ " $LINUX_ONLY setup shell " == *" $1 "* ]]; then
+    lab_ready || exit 1
+    exec limactl shell --workdir "$PWD" "$VM" ./run "$@"
+fi
+
+# ---- Here ----
+export PATH="$HOME/.cargo/bin:$PATH"
+export LC_ALL=C.UTF-8 # the same messages on every machine
+CODE=$PWD
+WORK="$HOME/.cache/conduit" # conduit's files go here while a demo runs
+mkdir -p "$WORK"
+if [ "$(uname -s)" = Linux ]; then
+    # Build into a folder of conduit's own: in the Mac's virtual machine the
+    # code folder is read-only.
+    export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$WORK/target-$(echo "$CODE" | cksum | cut -d' ' -f1)}"
+fi
+TARGET="${CARGO_TARGET_DIR:-$CODE/target}"
+BIN="$TARGET/release"
+
+if [ "$1" = setup ]; then
+    exec bash lab/setup.sh
+fi
+if ! command -v cargo >/dev/null; then
+    echo "Rust is not installed here yet: see \"Before you start\" (on Linux: ./run setup)."
+    exit 1
+fi
+if [ "$1" = lint ]; then
+    # For the book's checks: clippy (warnings are errors), then a build.
+    nice cargo clippy --release --quiet -j 3 -- -D warnings && nice cargo build --release --quiet -j 3
+    exit
+fi
+
+# Build conduit quietly, gently.
+build() {
+    if ! nice cargo build --release --quiet -j 3; then
+        echo "conduit does not build: see the messages above."
+        exit 1
+    fi
+}
+
+if [ "$1" = shell ]; then
+    build
+    echo "A shell in the lab, in conduit's work folder. Type exit to leave it."
+    cd "$WORK"
+    PATH="$BIN:$PATH" exec bash -l
+fi
+
+demo=$1
+build
+
+# ---- What the demos use ----
+export PATH="$BIN:$PATH" # conduit, by name
+
+# Show text with the home folder written as ~ and the code folder as
+# ~/conduit. A Rust panic message names a thread number and a line of
+# Rust's own source, which change from run to run and version to version:
+# both are left out.
+tidy() {
+    sed -e "s|$TARGET|~/conduit/target|g" -e "s|$CODE|~/conduit|g" -e "s|$HOME|~|g" \
+        -e 's/^bash: line [0-9]*: /bash: /' \
+        -e "s/^thread '\([^']*\)' ([0-9]*) panicked at .*\(library\/[^:]*\.rs\):[0-9]*:[0-9]*:$/thread '\1' panicked at \2:/"
+}
+
+# Run one command the way you would type it, and show it and what it prints.
+show() {
+    echo "\$ $*" | tidy
+    bash -c "$*" 2>&1 | tidy || true
+}
+
+# Like show, but nothing is shown (for setting things up).
+quietly() {
+    bash -c "$*" >/dev/null 2>&1 || true
+}
+
+# Print a line of explanation into the output.
+say() {
+    echo "# $*"
+}
+
+cd "$WORK"
+source "$CODE/demos/$demo.sh"
