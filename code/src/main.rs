@@ -15,12 +15,15 @@ mod dirty;
 mod eof;
 mod fifo;
 mod fill;
+mod ipc;
 #[cfg(target_os = "linux")]
 mod resize;
 mod sigpipe;
 #[cfg(target_os = "linux")]
 mod slots;
 mod speed;
+mod split;
+mod stages;
 mod sys;
 mod tokens;
 mod tty;
@@ -50,6 +53,11 @@ const USAGE: &str = "usage: conduit NAME
   conduit fifo        a named pipe: open, wait, write, read
   conduit tokens      a jobserver: tokens in a pipe, four jobs at most
   conduit job NAME    a job run by make -j: take a token, give it back
+  conduit stages      three stages joined by pipes, against one program
+  conduit step MS     one stage: copy lines, waiting MS milliseconds for each
+  conduit split       a slow stage split into copies that run side by side
+  conduit work        one copy of split's slow stage
+  conduit ipc         a message there and back: pipe, Unix socket, shared memory
 ";
 
 /// Print a message and stop conduit.
@@ -112,6 +120,11 @@ fn main() {
         "fifo" => fifo::fifo(),
         "tokens" => tokens::tokens(),
         "job" => tokens::job(arg(2)),
+        "stages" => stages::stages(),
+        "step" => stages::step(arg(2)),
+        "split" => split::split(),
+        "work" => split::work(),
+        "ipc" => ipc::ipc(),
         _ => fail(USAGE.trim_end()),
     }
 }

@@ -45,6 +45,10 @@ Chapter 9
   fifo       a named pipe: a name on disk, and who waits when it opens
   tokens     a jobserver: tokens in a pipe keep 4 jobs at most running
   jobs       make -j4 runs conduit, which takes a token and gives it back
+Chapter 10
+  stages     a pipeline runs at the pace of its slowest stage
+  split      the slow stage split into copies that run side by side
+  ipc        one small message there and back: pipe, Unix socket, shared memory
 END
 }
 LINUX_ONLY="" # the demos that need Linux
