@@ -39,6 +39,8 @@ Chapter 7
   speed      how fast bytes move: write and read, a bigger pipe, vmsplice, splice
   tee        tee: the same bytes in two pipes, nothing read (Linux)
   splice     splice and sendfile; your page in the pipe; who splices already (Linux)
+Chapter 8
+  dirty      Dirty Pipe in a model of the pipe: the flag left behind, and the fix
 END
 }
 LINUX_ONLY="" # the demos that need Linux

@@ -11,6 +11,7 @@ mod atomic;
 mod byhand;
 mod command;
 mod deadlock;
+mod dirty;
 mod eof;
 mod fill;
 #[cfg(target_os = "linux")]
@@ -43,6 +44,7 @@ const USAGE: &str = "usage: conduit NAME
   conduit tee         tee: copy a pipe's bytes into a second pipe (Linux)
   conduit splice      splice, sendfile and vmsplice (Linux)
   conduit copy        copy standard input to standard output (std::io::copy)
+  conduit dirty       Dirty Pipe, in a model of the pipe's ring of slots
 ";
 
 /// Print a message and stop conduit.
@@ -101,6 +103,7 @@ fn main() {
         #[cfg(target_os = "linux")]
         "splice" => zerocopy::splice(),
         "copy" => zerocopy::copy(),
+        "dirty" => dirty::dirty(),
         _ => fail(USAGE.trim_end()),
     }
 }
